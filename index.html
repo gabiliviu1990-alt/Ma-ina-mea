@@ -14,7 +14,7 @@ h1{font-size:25px;margin:6px 0 2px}.sub{color:#5f6f64;font-size:13px;margin-bott
 .alert:last-child{border-bottom:0}
 .badge{font-weight:800;font-size:13px;padding:5px 9px;border-radius:999px;white-space:nowrap;height:fit-content}
 .ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.bad{background:#fee2e2;color:#991b1b}.none{background:#e5e7eb;color:#374151}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
 .tabs button{color:#16211a;padding:11px 2px;border-radius:11px;border:1px solid #d7dfdb;background:#fff;font:inherit;font-weight:800;font-size:12px;cursor:pointer}
 .tabs button.active{background:#14532d;border-color:#14532d;color:#fff}
 label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
@@ -79,7 +79,6 @@ function alertRow(parent,name,dateStr){
 function totalYear(){
  var y=new Date().getFullYear(),s=0;
  state.expenses.forEach(function(x){if((x.date||'').slice(0,4)==y)s+=Number(x.amount)||0;});
- state.fuel.forEach(function(x){if((x.date||'').slice(0,4)==y)s+=Number(x.amount)||0;});
  return s;
 }
 function renderHome(c){
@@ -131,7 +130,7 @@ function renderHome(c){
 
  var tot=el('div','card');tot.appendChild(el('h2',null,'Bani băgați în mașină anul acesta'));
  tot.appendChild(el('div','total',money(totalYear())));
- tot.appendChild(el('div','muted','Investiții, reparații, amenzi, parcare și combustibil, din ce ai notat.'));
+ tot.appendChild(el('div','muted','Investiții, reparații, amenzi și parcare, din ce ai notat.'));
  c.appendChild(tot);
 }
 function listCard(c,title,items,renderItem,emptyText){
@@ -147,20 +146,16 @@ function deleteBtn(arr,idx){
 }
 function renderExpenses(c){
  var form=el('div','card');form.appendChild(el('h2',null,'Adaugă cheltuială / investiție'));
- var grid=el('div','grid');form.appendChild(grid);
- var left=el('div'),right=el('div');grid.appendChild(left);grid.appendChild(right);
- left.appendChild(el('label',null,'Ce ai plătit'));
- var name=document.createElement('input');name.placeholder='ex: plăcuțe frână';left.appendChild(name);
- right.appendChild(el('label',null,'Sumă (lei)'));
- var amount=document.createElement('input');amount.type='number';amount.inputMode='decimal';amount.placeholder='ex: 250';right.appendChild(amount);
- var grid2=el('div','grid');form.appendChild(grid2);
- var l2=el('div'),r2=el('div');grid2.appendChild(l2);grid2.appendChild(r2);
- l2.appendChild(el('label',null,'Categorie'));
+ form.appendChild(el('label',null,'Ce ai plătit'));
+ var name=document.createElement('input');name.placeholder='ex: plăcuțe frână';form.appendChild(name);
+ form.appendChild(el('label',null,'Sumă (lei)'));
+ var amount=document.createElement('input');amount.type='number';amount.inputMode='decimal';amount.placeholder='ex: 250';form.appendChild(amount);
+ form.appendChild(el('label',null,'Categorie'));
  var cat=document.createElement('select');
  ['Piese','Reparație','Revizie','Anvelope','Asigurare / ITP','Amendă','Parcare','Altceva'].forEach(function(x){var o=el('option',null,x);o.value=x;cat.appendChild(o);});
- l2.appendChild(cat);
- r2.appendChild(el('label',null,'Data'));
- var date=document.createElement('input');date.type='date';date.value=new Date().toISOString().slice(0,10);r2.appendChild(date);
+ form.appendChild(cat);
+ form.appendChild(el('label',null,'Data'));
+ var date=document.createElement('input');date.type='date';date.value=new Date().toISOString().slice(0,10);form.appendChild(date);
  var btn=el('button','primary','Adaugă');btn.type='button';
  btn.addEventListener('click',function(){
   if(!name.value.trim()||!amount.value)return;
@@ -315,14 +310,13 @@ function renderCar(c){
 }
 function render(){
  var tabs=document.getElementById('tabs');tabs.innerHTML='';
- [['acasa','Acasă'],['cheltuieli','Cheltuieli'],['combustibil','Combustibil'],['piese','Piese'],['date','Date mașină']].forEach(function(t){
+ [['acasa','Acasă'],['cheltuieli','Cheltuieli'],['piese','Piese'],['date','Date mașină']].forEach(function(t){
   var b=el('button',state.tab===t[0]?'active':null,t[1]);b.type='button';
   b.addEventListener('click',function(){state.tab=t[0];save();render();});
   tabs.appendChild(b);
  });
  var c=document.getElementById('content');c.innerHTML='';
  if(state.tab==='cheltuieli')renderExpenses(c);
- else if(state.tab==='combustibil')renderFuel(c);
  else if(state.tab==='piese')renderParts(c);
  else if(state.tab==='date')renderCar(c);
  else renderHome(c);
