@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14532d"><title>Mașina Mea</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f3f6f4;color:#16211a}
+.wrap{max-width:560px;margin:0 auto;padding:16px 14px 44px}
+h1{font-size:25px;margin:6px 0 2px}.sub{color:#5f6f64;font-size:13px;margin-bottom:14px}
+.card{background:#fff;border:1px solid #dfe7e1;border-radius:16px;padding:14px;margin-bottom:12px}
+.card h2{font-size:17px;margin:0 0 10px}
+.big{font-size:22px;font-weight:800}
+.muted{color:#5f6f64;font-size:13px;line-height:1.5}
+.alert{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #edf1ee}
+.alert:last-child{border-bottom:0}
+.badge{font-weight:800;font-size:13px;padding:5px 9px;border-radius:999px;white-space:nowrap;height:fit-content}
+.ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.bad{background:#fee2e2;color:#991b1b}.none{background:#e5e7eb;color:#374151}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.tabs button{padding:11px 2px;border-radius:11px;border:1px solid #d7dfdb;background:#fff;font:inherit;font-weight:800;font-size:12px;cursor:pointer}
+.tabs button.active{background:#14532d;border-color:#14532d;color:#fff}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+input,select{width:100%;padding:12px;border:1px solid #cfd8d2;border-radius:11px;font:inherit;background:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.primary{width:100%;padding:13px;border:0;border-radius:12px;background:#14532d;color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;margin-top:14px}
+.ghost{padding:11px;border-radius:11px;border:1px solid #cfd8d2;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #edf1ee;align-items:flex-start}
+.row:last-child{border-bottom:0}
+.del{border:0;background:none;color:#b91c1c;font-size:18px;cursor:pointer;padding:2px 6px}
+.check{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.check input{width:24px;height:24px;accent-color:#14532d;flex:none;margin-top:1px}
+.done{text-decoration:line-through;color:#5f6f64}
+.total{font-size:20px;font-weight:800;color:#14532d}
+.note{font-size:12px;color:#5f6f64;text-align:center;line-height:1.5;margin-top:16px}
+</style></head><body><div class="wrap">
+<h1>Mașina Mea</h1><div class="sub">Asigurare · ITP · ulei · investiții · piese necesare</div>
+<nav class="tabs" id="tabs"></nav><main id="content"></main>
+<p class="note">Datele se salvează doar pe telefonul acesta, în browser.<br>Nu le vede nimeni altcineva care deschide linkul.</p>
+</div>
+<script>
+(function(){
+var KEY='masina-mea-v1';
+var def={tab:'acasa',car:{marca:'',model:'',an:'',numar:'',vin:'',motor:'',combustibil:'',km:'',rca:'',casco:'',itp:'',rovinieta:'',uleiData:'',uleiKm:'',uleiInterval:'10000'},expenses:[],fuel:[],parts:[]};
+var state;
+try{state=JSON.parse(localStorage.getItem(KEY))||def;}catch(e){state=def;}
+if(!state.car)state.car=def.car;
+['expenses','fuel','parts'].forEach(function(k){if(!state[k])state[k]=[];});
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function money(n){return (Math.round(n*100)/100).toLocaleString('ro-RO')+' lei';}
+function daysUntil(dateStr){
+ if(!dateStr)return null;
+ var t=new Date();t.setHours(0,0,0,0);
+ var d=new Date(dateStr+'T00:00:00');
+ return Math.round((d-t)/86400000);
+}
+function badgeFor(days){
+ if(days===null)return ['none','necompletat'];
+ if(days<0)return ['bad','expirat de '+Math.abs(days)+' zile'];
+ if(days===0)return ['bad','expiră azi'];
+ if(days<=30)return ['warn',days+' zile rămase'];
+ return ['ok',days+' zile rămase'];
+}
+function field(parent,labelText,key,type,placeholder){
+ var l=el('label',null,labelText);parent.appendChild(l);
+ var i=document.createElement('input');i.type=type||'text';i.value=state.car[key]||'';
+ if(placeholder)i.placeholder=placeholder;
+ i.addEventListener('change',function(){state.car[key]=i.value;save();render();});
+ parent.appendChild(i);return i;
+}
+function alertRow(parent,name,dateStr){
+ var r=el('div','alert');
+ var left=el('div');left.appendChild(el('div',null,name));
+ left.appendChild(el('div','muted',dateStr?('până la '+dateStr):'apasă pe Date mașină și completează data'));
+ r.appendChild(left);
+ var b=badgeFor(daysUntil(dateStr));
+ r.appendChild(el('span','badge '+b[0],b[1]));
+ parent.appendChild(r);
+}
+function totalYear(){
+ var y=new Date().getFullYear(),s=0;
+ state.expenses.forEach(function(x){if((x.date||'').slice(0,4)==y)s+=Number(x.amount)||0;});
+ state.fuel.forEach(function(x){if((x.date||'').slice(0,4)==y)s+=Number(x.amount)||0;});
+ return s;
+}
+function renderHome(c){
+ var car=state.car;
+ var card=el('div','card');
+ var title=[car.marca,car.model,car.an].filter(Boolean).join(' ')||'Mașina mea';
+ card.appendChild(el('div','big',title));
+ card.appendChild(el('div','muted',(car.numar?('Număr: '+car.numar+'  ·  '):'')+(car.km?('Kilometri: '+Number(car.km).toLocaleString('ro-RO')):'Completează datele mașinii în ultimul buton.')));
+ c.appendChild(card);
+
+ var alerts=el('div','card');alerts.appendChild(el('h2',null,'Expiră curând?'));
+ alertRow(alerts,'Asigurare RCA',car.rca);
+ alertRow(alerts,'ITP',car.itp);
+ alertRow(alerts,'Rovinietă',car.rovinieta);
+ alertRow(alerts,'CASCO',car.casco);
+ c.appendChild(alerts);
+
+ var oil=el('div','card');oil.appendChild(el('h2',null,'Schimb ulei'));
+ var nextKm=(Number(car.uleiKm)||0)+(Number(car.uleiInterval)||10000);
+ if(car.uleiKm){
+  var left=nextKm-(Number(car.km)||0);
+  oil.appendChild(el('div','big',left>0?('Mai ai '+left.toLocaleString('ro-RO')+' km'):('Depășit cu '+Math.abs(left).toLocaleString('ro-RO')+' km')));
+  oil.appendChild(el('div','muted','Ultimul schimb: '+(car.uleiData||'-')+' la '+Number(car.uleiKm).toLocaleString('ro-RO')+' km. Următorul la '+nextKm.toLocaleString('ro-RO')+' km.'));
+ }else{
+  oil.appendChild(el('div','muted','Completează ultimul schimb de ulei în Date mașină și îți spun cât mai ai.'));
+ }
+ var l=el('label',null,'Kilometri actuali');oil.appendChild(l);
+ var km=document.createElement('input');km.type='number';km.inputMode='numeric';km.value=car.km||'';km.placeholder='ex: 185000';
+ km.addEventListener('change',function(){state.car.km=km.value;save();render();});
+ oil.appendChild(km);
+ c.appendChild(oil);
+
+ var tot=el('div','card');tot.appendChild(el('h2',null,'Bani băgați în mașină anul acesta'));
+ tot.appendChild(el('div','total',money(totalYear())));
+ tot.appendChild(el('div','muted','Investiții, reparații, amenzi, parcare și combustibil, din ce ai notat.'));
+ c.appendChild(tot);
+}
+function listCard(c,title,items,renderItem,emptyText){
+ var card=el('div','card');card.appendChild(el('h2',null,title));
+ if(!items.length)card.appendChild(el('div','muted',emptyText));
+ items.forEach(function(item,idx){card.appendChild(renderItem(item,idx));});
+ c.appendChild(card);return card;
+}
+function deleteBtn(arr,idx){
+ var b=el('button','del','×');b.type='button';
+ b.addEventListener('click',function(){arr.splice(idx,1);save();render();});
+ return b;
+}
+function renderExpenses(c){
+ var form=el('div','card');form.appendChild(el('h2',null,'Adaugă cheltuială / investiție'));
+ var grid=el('div','grid');form.appendChild(grid);
+ var left=el('div'),right=el('div');grid.appendChild(left);grid.appendChild(right);
+ left.appendChild(el('label',null,'Ce ai plătit'));
+ var name=document.createElement('input');name.placeholder='ex: plăcuțe frână';left.appendChild(name);
+ right.appendChild(el('label',null,'Sumă (lei)'));
+ var amount=document.createElement('input');amount.type='number';amount.inputMode='decimal';amount.placeholder='ex: 250';right.appendChild(amount);
+ var grid2=el('div','grid');form.appendChild(grid2);
+ var l2=el('div'),r2=el('div');grid2.appendChild(l2);grid2.appendChild(r2);
+ l2.appendChild(el('label',null,'Categorie'));
+ var cat=document.createElement('select');
+ ['Piese','Reparație','Revizie','Anvelope','Asigurare / ITP','Amendă','Parcare','Altceva'].forEach(function(x){var o=el('option',null,x);o.value=x;cat.appendChild(o);});
+ l2.appendChild(cat);
+ r2.appendChild(el('label',null,'Data'));
+ var date=document.createElement('input');date.type='date';date.value=new Date().toISOString().slice(0,10);r2.appendChild(date);
+ var btn=el('button','primary','Adaugă');btn.type='button';
+ btn.addEventListener('click',function(){
+  if(!name.value.trim()||!amount.value)return;
+  state.expenses.unshift({name:name.value.trim(),amount:Number(amount.value),cat:cat.value,date:date.value});
+  save();render();
+ });
+ form.appendChild(btn);c.appendChild(form);
+
+ var sum=0;state.expenses.forEach(function(x){sum+=Number(x.amount)||0;});
+ listCard(c,'Istoric · total '+money(sum),state.expenses,function(x,idx){
+  var r=el('div','row');
+  var left=el('div');left.appendChild(el('div',null,x.name));
+  left.appendChild(el('div','muted',x.cat+' · '+(x.date||'')));
+  r.appendChild(left);
+  var right=el('div');right.appendChild(el('strong',null,money(Number(x.amount)||0)));
+  right.appendChild(deleteBtn(state.expenses,idx));
+  r.appendChild(right);return r;
+ },'Încă nimic notat. Adaugă prima piesă sau reparație.');
+}
+function renderFuel(c){
+ var form=el('div','card');form.appendChild(el('h2',null,'Adaugă alimentare'));
+ var grid=el('div','grid');form.appendChild(grid);
+ var a=el('div'),b=el('div');grid.appendChild(a);grid.appendChild(b);
+ a.appendChild(el('label',null,'Litri'));
+ var liters=document.createElement('input');liters.type='number';liters.inputMode='decimal';liters.placeholder='ex: 40';a.appendChild(liters);
+ b.appendChild(el('label',null,'Sumă (lei)'));
+ var amount=document.createElement('input');amount.type='number';amount.inputMode='decimal';amount.placeholder='ex: 280';b.appendChild(amount);
+ var grid2=el('div','grid');form.appendChild(grid2);
+ var d=el('div'),k=el('div');grid2.appendChild(d);grid2.appendChild(k);
+ d.appendChild(el('label',null,'Data'));
+ var date=document.createElement('input');date.type='date';date.value=new Date().toISOString().slice(0,10);d.appendChild(date);
+ k.appendChild(el('label',null,'Kilometri la alimentare'));
+ var km=document.createElement('input');km.type='number';km.inputMode='numeric';km.placeholder='ex: 185000';k.appendChild(km);
+ var btn=el('button','primary','Adaugă alimentarea');btn.type='button';
+ btn.addEventListener('click',function(){
+  if(!liters.value||!amount.value)return;
+  state.fuel.unshift({liters:Number(liters.value),amount:Number(amount.value),date:date.value,km:Number(km.value)||0});
+  if(km.value)state.car.km=km.value;
+  save();render();
+ });
+ form.appendChild(btn);c.appendChild(form);
+
+ var sorted=state.fuel.slice().sort(function(x,y){return (x.km||0)-(y.km||0);});
+ var cons=null;
+ if(sorted.length>=2){
+  var first=sorted[0],last=sorted[sorted.length-1],lit=0;
+  sorted.slice(1).forEach(function(x){lit+=Number(x.liters)||0;});
+  if(last.km>first.km&&lit>0)cons=lit/(last.km-first.km)*100;
+ }
+ var card=el('div','card');card.appendChild(el('h2',null,'Consum mediu'));
+ card.appendChild(el('div','big',cons?(cons.toFixed(1).replace('.',',')+' l / 100 km'):'—'));
+ card.appendChild(el('div','muted',cons?'Calculat din alimentările notate, cu kilometri.':'Notează cel puțin 2 alimentări cu kilometri și îți calculez consumul.'));
+ c.appendChild(card);
+
+ listCard(c,'Alimentări',state.fuel,function(x,idx){
+  var r=el('div','row');
+  var left=el('div');left.appendChild(el('div',null,x.liters+' litri · '+money(Number(x.amount)||0)));
+  left.appendChild(el('div','muted',(x.date||'')+(x.km?(' · '+Number(x.km).toLocaleString('ro-RO')+' km'):'')));
+  r.appendChild(left);r.appendChild(deleteBtn(state.fuel,idx));return r;
+ },'Încă nicio alimentare notată.');
+}
+var PRESETS={
+ 'Schimb ulei':['Ulei motor (tip și cantitate pentru motorul tău)','Filtru ulei','Șaibă / garnitură bușon baie ulei','Filtru aer','Filtru habitaclu (polen)','Filtru combustibil (dacă se schimbă la revizie)'],
+ 'Frâne':['Plăcuțe frână față','Plăcuțe frână spate','Discuri frână (dacă sunt uzate)','Lichid de frână','Spray curățare frâne'],
+ 'Distribuție':['Kit distribuție (curea + role)','Pompă de apă','Curea accesorii','Antigel','Simeringuri (dacă e cazul)'],
+ 'Revizie completă':['Ulei motor','Filtru ulei','Filtru aer','Filtru habitaclu (polen)','Filtru combustibil','Bujii (benzină) / bujii incandescente (diesel)','Lichid de frână','Antigel']
+};
+function renderParts(c){
+ var intro=el('div','card');intro.appendChild(el('h2',null,'Necesar de piese'));
+ intro.appendChild(el('div','muted','Alege lucrarea și îți pun lista de piese. Bifezi ce ai cumpărat. Verifică mereu piesele după seria de șasiu înainte să comanzi.'));
+ var presets=el('div','presets');intro.appendChild(presets);
+ Object.keys(PRESETS).forEach(function(name){
+  var b=el('button','ghost',name);b.type='button';
+  b.addEventListener('click',function(){
+   PRESETS[name].forEach(function(p){
+    if(!state.parts.some(function(x){return x.name===p&&x.job===name;}))
+     state.parts.push({name:p,job:name,bought:false,price:''});
+   });
+   save();render();
+  });
+  presets.appendChild(b);
+ });
+ c.appendChild(intro);
+
+ var form=el('div','card');form.appendChild(el('h2',null,'Adaugă piesă manual'));
+ form.appendChild(el('label',null,'Piesa'));
+ var name=document.createElement('input');name.placeholder='ex: amortizor față stânga';form.appendChild(name);
+ var grid=el('div','grid');form.appendChild(grid);
+ var a=el('div'),b=el('div');grid.appendChild(a);grid.appendChild(b);
+ a.appendChild(el('label',null,'Pentru ce lucrare'));
+ var job=document.createElement('input');job.placeholder='ex: suspensie';a.appendChild(job);
+ b.appendChild(el('label',null,'Preț estimat (lei)'));
+ var price=document.createElement('input');price.type='number';price.inputMode='decimal';b.appendChild(price);
+ var btn=el('button','primary','Adaugă piesa');btn.type='button';
+ btn.addEventListener('click',function(){
+  if(!name.value.trim())return;
+  state.parts.push({name:name.value.trim(),job:job.value.trim()||'Altceva',bought:false,price:price.value});
+  save();render();
+ });
+ form.appendChild(btn);c.appendChild(form);
+
+ var remaining=0;state.parts.forEach(function(x){if(!x.bought)remaining+=Number(x.price)||0;});
+ listCard(c,'Lista mea'+(remaining?(' · de cumpărat ~'+money(remaining)):''),state.parts,function(x,idx){
+  var r=el('div','row');
+  var label=el('label','check');
+  var check=document.createElement('input');check.type='checkbox';check.checked=!!x.bought;
+  check.addEventListener('change',function(){x.bought=check.checked;save();render();});
+  label.appendChild(check);
+  var txt=el('div');
+  txt.appendChild(el('div',x.bought?'done':null,x.name));
+  txt.appendChild(el('div','muted',x.job+(x.price?(' · ~'+money(Number(x.price))):'')));
+  label.appendChild(txt);r.appendChild(label);
+  r.appendChild(deleteBtn(state.parts,idx));return r;
+ },'Lista e goală. Apasă „Schimb ulei” și îți pun necesarul.');
+}
+function renderCar(c){
+ var card=el('div','card');card.appendChild(el('h2',null,'Date mașină'));
+ var grid=el('div','grid');card.appendChild(grid);
+ var a=el('div'),b=el('div');grid.appendChild(a);grid.appendChild(b);
+ field(a,'Marcă','marca','text','ex: Dacia');
+ field(b,'Model','model','text','ex: Logan');
+ var grid2=el('div','grid');card.appendChild(grid2);
+ var d=el('div'),e=el('div');grid2.appendChild(d);grid2.appendChild(e);
+ field(d,'An fabricație','an','number','ex: 2018');
+ field(e,'Număr înmatriculare','numar','text','ex: B 123 ABC');
+ field(card,'Serie de șasiu (VIN)','vin','text','17 caractere, din talon');
+ var grid3=el('div','grid');card.appendChild(grid3);
+ var f=el('div'),g=el('div');grid3.appendChild(f);grid3.appendChild(g);
+ field(f,'Motor','motor','text','ex: 1.5 dCi');
+ field(g,'Combustibil','combustibil','text','ex: motorină');
+ field(card,'Kilometri actuali','km','number','ex: 185000');
+ c.appendChild(card);
+
+ var docs=el('div','card');docs.appendChild(el('h2',null,'Documente și expirări'));
+ var grid4=el('div','grid');docs.appendChild(grid4);
+ var h=el('div'),i=el('div');grid4.appendChild(h);grid4.appendChild(i);
+ field(h,'Asigurare RCA până la','rca','date');
+ field(i,'ITP până la','itp','date');
+ var grid5=el('div','grid');docs.appendChild(grid5);
+ var j=el('div'),k=el('div');grid5.appendChild(j);grid5.appendChild(k);
+ field(j,'Rovinietă până la','rovinieta','date');
+ field(k,'CASCO până la','casco','date');
+ c.appendChild(docs);
+
+ var oil=el('div','card');oil.appendChild(el('h2',null,'Schimb ulei'));
+ var grid6=el('div','grid');oil.appendChild(grid6);
+ var l=el('div'),m=el('div');grid6.appendChild(l);grid6.appendChild(m);
+ field(l,'Data ultimului schimb','uleiData','date');
+ field(m,'Kilometri la schimb','uleiKm','number','ex: 178000');
+ field(oil,'Interval schimb (km)','uleiInterval','number','ex: 10000');
+ c.appendChild(oil);
+}
+function render(){
+ var tabs=document.getElementById('tabs');tabs.innerHTML='';
+ [['acasa','Acasă'],['cheltuieli','Cheltuieli'],['combustibil','Combustibil'],['piese','Piese'],['date','Date mașină']].forEach(function(t){
+  var b=el('button',state.tab===t[0]?'active':null,t[1]);b.type='button';
+  b.addEventListener('click',function(){state.tab=t[0];save();render();});
+  tabs.appendChild(b);
+ });
+ var c=document.getElementById('content');c.innerHTML='';
+ if(state.tab==='cheltuieli')renderExpenses(c);
+ else if(state.tab==='combustibil')renderFuel(c);
+ else if(state.tab==='piese')renderParts(c);
+ else if(state.tab==='date')renderCar(c);
+ else renderHome(c);
+}
+render();
+})();
+</script></body></html>
