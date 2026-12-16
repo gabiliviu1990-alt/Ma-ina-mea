@@ -112,6 +112,23 @@ function renderHome(c){
  oil.appendChild(km);
  c.appendChild(oil);
 
+ var verify=el('div','card');verify.appendChild(el('h2',null,'Verificare oficială după seria de șasiu'));
+ verify.appendChild(el('div','muted','Apasă butonul: îți copiez seria de șasiu și te duc pe site-ul oficial, unde o lipești și rezolvi codul de verificare. Acolo vezi data exactă de expirare, apoi o treci în Date mașină.'));
+ var vgrid=el('div','presets');vgrid.style.marginTop='12px';verify.appendChild(vgrid);
+ function verifyBtn(label,url){
+  var b=el('button','ghost',label);b.type='button';
+  b.addEventListener('click',function(){
+   var vin=(state.car.vin||'').replace(/\s/g,'');
+   if(vin&&navigator.clipboard)navigator.clipboard.writeText(vin);
+   window.open(url,'_blank');
+  });
+  vgrid.appendChild(b);
+ }
+ verifyBtn('Verifică RCA (AIDA)','https://www.aida.info.ro/polite-rca');
+ verifyBtn('Verifică ITP (RAR)','https://prog.rarom.ro/rarpol/rarpol.asp');
+ if(!car.vin)verify.appendChild(el('div','muted','Completează întâi seria de șasiu în Date mașină, ca să ți-o copiez automat.'));
+ c.appendChild(verify);
+
  var tot=el('div','card');tot.appendChild(el('h2',null,'Bani băgați în mașină anul acesta'));
  tot.appendChild(el('div','total',money(totalYear())));
  tot.appendChild(el('div','muted','Investiții, reparații, amenzi, parcare și combustibil, din ce ai notat.'));
